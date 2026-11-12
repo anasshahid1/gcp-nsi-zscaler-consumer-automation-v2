@@ -69,8 +69,6 @@ require_command gcloud
 
 require_var DEPLOY_KEY
 require_var PROJECT_ID
-require_var ORGANIZATION_ID
-require_var BILLING_PROJECT_ID
 require_var CONSUMER_NETWORK
 require_var LOCATION
 require_var INTERCEPT_DEPLOYMENT_GROUP
@@ -87,7 +85,7 @@ default_if_empty SECURITY_PROFILE_GROUP "${DEPLOY_KEY}-security-profile-group"
 default_if_empty ENDPOINT_GROUP "${DEPLOY_KEY}-intercept-endpoint-group"
 default_if_empty ENDPOINT_GROUP_ASSOCIATION "${DEPLOY_KEY}-intercept-endpoint-group-association"
 
-SECURITY_PROFILE_GROUP_RESOURCE="organizations/${ORGANIZATION_ID}/locations/${LOCATION}/securityProfileGroups/${SECURITY_PROFILE_GROUP}"
+SECURITY_PROFILE_GROUP_RESOURCE="projects/${PROJECT_ID}/locations/${LOCATION}/securityProfileGroups/${SECURITY_PROFILE_GROUP}"
 ENDPOINT_GROUP_RESOURCE="projects/${PROJECT_ID}/locations/${LOCATION}/interceptEndpointGroups/${ENDPOINT_GROUP}"
 
 LOGGING_FLAG=()
@@ -98,8 +96,6 @@ fi
 log "Deployment summary"
 cat <<SUMMARY
 Project:                         ${PROJECT_ID}
-Organization:                    ${ORGANIZATION_ID}
-Billing project:                 ${BILLING_PROJECT_ID}
 Consumer network:                ${CONSUMER_NETWORK}
 Location:                        ${LOCATION}
 Intercept deployment group:      ${INTERCEPT_DEPLOYMENT_GROUP}
@@ -143,21 +139,19 @@ run gcloud beta network-security intercept-endpoint-group-associations create "$
   --project="${PROJECT_ID}" \
   --no-async
 
-step "3" "Create organization-level security profile resources"
+step "3" "Create project-level security profile resources"
 log "Creating custom intercept security profile"
 run gcloud beta network-security security-profiles custom-intercept create "${SECURITY_PROFILE}" \
   --location="${LOCATION}" \
-  --organization="${ORGANIZATION_ID}" \
+  --project="${PROJECT_ID}" \
   --intercept-endpoint-group="${ENDPOINT_GROUP_RESOURCE}" \
-  --billing-project="${BILLING_PROJECT_ID}" \
   --no-async
 
 log "Creating security profile group"
 run gcloud beta network-security security-profile-groups create "${SECURITY_PROFILE_GROUP}" \
   --location="${LOCATION}" \
-  --organization="${ORGANIZATION_ID}" \
+  --project="${PROJECT_ID}" \
   --custom-intercept-profile="${SECURITY_PROFILE}" \
-  --billing-project="${BILLING_PROJECT_ID}" \
   --no-async
 
 step "4" "Create firewall policy rules that apply the security profile group"
@@ -191,6 +185,6 @@ cat <<NEXT
 Validate with:
   gcloud beta network-security intercept-endpoint-groups describe ${ENDPOINT_GROUP} --location=${LOCATION} --project=${PROJECT_ID}
   gcloud beta network-security intercept-endpoint-group-associations describe ${ENDPOINT_GROUP_ASSOCIATION} --location=${LOCATION} --project=${PROJECT_ID}
-  gcloud beta network-security security-profile-groups describe ${SECURITY_PROFILE_GROUP} --location=${LOCATION} --organization=${ORGANIZATION_ID} --billing-project=${BILLING_PROJECT_ID}
+  gcloud beta network-security security-profile-groups describe ${SECURITY_PROFILE_GROUP} --location=${LOCATION} --project=${PROJECT_ID}
   gcloud compute network-firewall-policies rules list --firewall-policy=${CONSUMER_FW_POLICY} --global-firewall-policy --project=${PROJECT_ID}
 NEXT

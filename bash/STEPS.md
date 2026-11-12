@@ -7,8 +7,6 @@ Unlike Terraform, Bash does not build a dependency graph. It runs commands in th
 These must already exist or be supplied before running the script:
 
 - Customer project ID
-- Customer organization ID
-- Billing project ID
 - Customer VPC network
 - Zscaler-provided intercept deployment group resource ID
 - Traffic CIDR ranges
@@ -43,7 +41,7 @@ Dependency details:
 - Firewall policy association depends on the firewall policy and existing VPC.
 - Endpoint group association depends on the intercept endpoint group and existing VPC.
 
-## Step 3: Create Organization-Level Security Profile Resources
+## Step 3: Create Project-Level Security Profile Resources
 
 The script creates:
 

@@ -47,8 +47,6 @@ source "$CONFIG_FILE"
 
 : "${DEPLOY_KEY:?Missing DEPLOY_KEY}"
 : "${PROJECT_ID:?Missing PROJECT_ID}"
-: "${ORGANIZATION_ID:?Missing ORGANIZATION_ID}"
-: "${BILLING_PROJECT_ID:?Missing BILLING_PROJECT_ID}"
 : "${LOCATION:?Missing LOCATION}"
 : "${INGRESS_RULE_PRIORITY:?Missing INGRESS_RULE_PRIORITY}"
 : "${EGRESS_RULE_PRIORITY:?Missing EGRESS_RULE_PRIORITY}"
@@ -77,15 +75,13 @@ run gcloud compute network-firewall-policies rules delete "${EGRESS_RULE_PRIORIT
 log "Deleting security profile group"
 run gcloud beta network-security security-profile-groups delete "${SECURITY_PROFILE_GROUP}" \
   --location="${LOCATION}" \
-  --organization="${ORGANIZATION_ID}" \
-  --billing-project="${BILLING_PROJECT_ID}" \
+  --project="${PROJECT_ID}" \
   --quiet
 
 log "Deleting custom intercept security profile"
 run gcloud beta network-security security-profiles custom-intercept delete "${SECURITY_PROFILE}" \
   --location="${LOCATION}" \
-  --organization="${ORGANIZATION_ID}" \
-  --billing-project="${BILLING_PROJECT_ID}" \
+  --project="${PROJECT_ID}" \
   --quiet
 
 log "Deleting intercept endpoint group association"

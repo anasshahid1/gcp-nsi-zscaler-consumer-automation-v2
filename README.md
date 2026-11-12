@@ -61,12 +61,16 @@ Zscaler or the service provider should provide:
 The customer provides:
 
 - GCP project ID
-- GCP organization ID
 - Consumer VPC network name
 - Deployment prefix
 - Ingress source CIDR ranges
 - Egress destination CIDR ranges
-- Billing project, if different from the deployment project
+
+Security profile and security profile group resources are created at the
+project level by default. The Terraform template also supports an optional
+organization-level scope (`security_profile_scope = "organization"`), which
+additionally requires a GCP organization ID and billing project — see
+`terraform/README.md`. The Bash template is project-level only.
 
 ## Quick Start: Bash
 

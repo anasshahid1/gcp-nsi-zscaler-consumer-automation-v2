@@ -14,9 +14,11 @@ The customer-side deployment creates:
 2. A firewall policy association between that policy and the customer VPC.
 3. An intercept endpoint group that references the Zscaler-provided intercept deployment group.
 4. An intercept endpoint group association that connects the endpoint group to the customer VPC.
-5. A custom intercept security profile at the customer organization level.
-6. A security profile group at the customer organization level.
+5. A custom intercept security profile at the customer project level (default).
+6. A security profile group at the customer project level (default).
 7. Firewall policy rules that apply the security profile group to selected ingress and egress traffic.
+
+> The Terraform template also supports an opt-in organization-level scope for the security profile and security profile group (`security_profile_scope = "organization"`). The Bash template is project-level only.
 
 ## Responsibility Split
 
@@ -31,13 +33,12 @@ The customer-side deployment creates:
 ### Customer Provides
 
 - GCP project ID.
-- GCP organization ID.
-- Billing project ID.
 - VPC network name.
 - Ingress source CIDR ranges.
 - Egress destination CIDR ranges.
 - Deployment prefix.
 - Authenticated identity with required permissions.
+- GCP organization ID and billing project ID, only if opting into Terraform's organization-level security profile scope.
 
 ## Resource Scope
 
@@ -47,8 +48,8 @@ The customer-side deployment creates:
 | Firewall policy association | Customer project, VPC | Customer |
 | Intercept endpoint group | Customer project, global | Customer |
 | Intercept endpoint group association | Customer project, VPC | Customer |
-| Custom intercept security profile | Customer organization, global | Customer |
-| Security profile group | Customer organization, global | Customer |
+| Custom intercept security profile | Customer project, global (default; organization optional via Terraform) | Customer |
+| Security profile group | Customer project, global (default; organization optional via Terraform) | Customer |
 | Intercept deployment group | Zscaler/producer project | Zscaler |
 
 ## Required APIs
@@ -60,7 +61,7 @@ gcloud services enable compute.googleapis.com --project CUSTOMER_PROJECT_ID
 gcloud services enable networksecurity.googleapis.com --project CUSTOMER_PROJECT_ID
 ```
 
-Depending on the customer environment, organization-level Network Security operations may require the billing project to have `networksecurity.googleapis.com` enabled.
+If using Terraform's optional organization-level security profile scope, the billing project also needs `networksecurity.googleapis.com` enabled.
 
 ## IAM Requirements
 
@@ -70,8 +71,8 @@ The deploying identity needs permissions to:
 - Associate a global firewall policy to the target VPC.
 - Create Network Security intercept endpoint groups.
 - Create Network Security intercept endpoint group associations.
-- Create organization-level custom intercept security profiles.
-- Create organization-level security profile groups.
+- Create project-level custom intercept security profiles (or organization-level, if using Terraform's optional org scope).
+- Create project-level security profile groups (or organization-level, if using Terraform's optional org scope).
 
 At minimum, customers should validate access with their Google Cloud administrator. Exact role names can vary while preview or beta capabilities are being enabled. Zscaler should provide the currently required IAM role guidance as part of onboarding.
 
@@ -81,7 +82,7 @@ The Bash deployment runs commands sequentially. It is organized into explicit st
 
 1. Create independent base resources: firewall policy and intercept endpoint group.
 2. Associate base resources with the consumer VPC.
-3. Create organization-level security profile resources.
+3. Create project-level security profile resources.
 4. Create firewall policy rules that apply the security profile group.
 
 See `bash/STEPS.md` for the full Bash order and cleanup dependency details.
@@ -99,8 +100,6 @@ Update these required values:
 ```bash
 DEPLOY_KEY="customer-nsi"
 PROJECT_ID="customer-project-id"
-ORGANIZATION_ID="123456789012"
-BILLING_PROJECT_ID="customer-project-id"
 CONSUMER_NETWORK="customer-vpc-network"
 LOCATION="global"
 INTERCEPT_DEPLOYMENT_GROUP="projects/zscaler-producer-project/locations/global/interceptDeploymentGroups/customer-deployment-group"
@@ -140,8 +139,7 @@ gcloud beta network-security intercept-endpoint-group-associations describe CUST
 
 gcloud beta network-security security-profile-groups describe CUSTOMER_NSI-security-profile-group \
   --location=global \
-  --organization=CUSTOMER_ORG_ID \
-  --billing-project=CUSTOMER_PROJECT_ID
+  --project=CUSTOMER_PROJECT_ID
 
 gcloud compute network-firewall-policies rules list \
   --firewall-policy=CUSTOMER_NSI-consumer-policy \
@@ -233,8 +231,8 @@ The key resources are:
 | --- | --- | --- |
 | Intercept Deployment Group | Zscaler-managed resource representing ZTGW infrastructure. Copy this value from the Zscaler portal. | Zscaler producer project |
 | Intercept Endpoint Group | Customer-created global resource that binds to the Zscaler-provided Intercept Deployment Group. | Customer consumer project |
-| Security Profile, Custom Intercept | Organization-level resource that defines inspection behavior and links to the customer's Intercept Endpoint Group. | Customer organization |
-| Security Profile Group | Container that aggregates Security Profiles and is referenced by Global Network Firewall Policy rules. | Customer organization |
+| Security Profile, Custom Intercept | Project-level resource by default (organization-level optional via Terraform) that defines inspection behavior and links to the customer's Intercept Endpoint Group. | Customer project |
+| Security Profile Group | Container that aggregates Security Profiles and is referenced by Global Network Firewall Policy rules. | Customer project |
 
 Traffic steering follows this mapping:
 
@@ -263,7 +261,7 @@ Each name can be overridden in the Bash config or Terraform variables.
 
 ### Permission denied when creating security profiles
 
-Security profiles and security profile groups are organization-level resources. Confirm the deploying identity has the required organization-level permissions.
+Security profiles and security profile groups are project-level resources by default. Confirm the deploying identity has the required project-level permissions. If using Terraform's optional organization-level scope instead, confirm organization-level permissions on the billing project.
 
 ### Endpoint group cannot reference intercept deployment group
 
@@ -279,7 +277,7 @@ Update the Google and Google Beta providers. If the customer environment still d
 
 ## Production Readiness Checklist
 
-- Confirm feature availability for the customer project and organization.
+- Confirm feature availability for the customer project.
 - Confirm APIs are enabled.
 - Confirm IAM permissions with least privilege.
 - Confirm Zscaler-provided intercept deployment group ID.
